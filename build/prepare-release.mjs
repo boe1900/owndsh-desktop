@@ -1,9 +1,3 @@
-/**
- * [INPUT]: 三个平台分别下载的 Actions Artifacts 与 v* 发行标签
- * [OUTPUT]: 完整 Release 资产及绑定发行标签的 Windows、双架构 macOS 更新清单
- * [POS]: build/ 的发布收口；从真实安装包生成清单，隔离 latest 变更与下载目标
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'

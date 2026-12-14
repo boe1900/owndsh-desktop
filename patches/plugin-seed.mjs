@@ -1,9 +1,3 @@
-/**
- * [INPUT]: 官方 project-manager.ts 的 profile 创建与运行树依赖
- * [OUTPUT]: 首次 profile 播种 owndsh-plugin bundle，升级 OwnDsh 管理的旧副本，且官方运行树携带该插件
- * [POS]: patches/ 的插件预置；尊重用户卸载/禁用状态，版本由 upstream.json 锁定
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { applyPatch } from './apply.mjs'
@@ -15,7 +9,6 @@ import { applyPatch } from './apply.mjs'
  */
 export async function pluginSeed(source, pluginVersion) {
   await applyPatch(source, {
-    marker: 'OWNDSH-PATCH-PROFILE-SEED',
     file: 'apps/desktop/src/project-manager.ts',
     replacements: [
       ['  existsSync,\n', '  existsSync,\n  rmSync,\n'],
@@ -50,11 +43,9 @@ export async function pluginSeed(source, pluginVersion) {
     dependencies: { ...desktopCorePackageOverrides(packageSet), 'owndsh-plugin': ${JSON.stringify(pluginVersion)} },
 `],
     ],
-    output: '官方运行树携带 OwnDsh；profile 更新只迁移 OwnDsh 管理的旧精确版本',
   })
 
   await applyPatch(source, {
-    marker: 'OWNDSH-PATCH-RUNTIME-RESOLUTION',
     file: 'apps/desktop/scripts/prepare-dsh.ts',
     replacements: [
       [`    cpSync(modules, join(DSH_OUTPUT_ROOT, 'node_modules'), {
@@ -75,6 +66,5 @@ export async function pluginSeed(source, pluginVersion) {
     writeFileSync(dshManifestPath, \`\${JSON.stringify(dshManifest, undefined, 2)}\\n\`)
     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'),`],
     ],
-    output: '将 OwnDsh 插件登记到 dsh 依赖树，供 profile resolver 发现',
   })
 }

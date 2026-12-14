@@ -1,9 +1,3 @@
-/**
- * [INPUT]: upstream.json 固定的官方仓库、tag 与不可变 commit
- * [OUTPUT]: 一个施加 OwnDsh 补丁前的官方源码 checkout，支持裸库复用
- * [POS]: 官方源码获取的唯一入口；build 与 test 共用，不污染本仓库历史
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'

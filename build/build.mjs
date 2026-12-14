@@ -1,9 +1,3 @@
-/**
- * [INPUT]: upstream.json 固定的官方 commit、patches/ 的补丁、目标平台的官方构建脚本
- * [OUTPUT]: 临时官方 checkout 施加 OwnDsh 补丁后调用官方原生构建流水线，产出 unsigned 安装包
- * [POS]: 发行构建的唯一编排入口；不复制官方业务源码，所有差异由 patches/ 重现
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import assert from 'node:assert/strict'
 import { writeFileSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

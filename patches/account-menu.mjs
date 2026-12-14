@@ -1,9 +1,3 @@
-/**
- * [INPUT]: 官方 ui-settings-account 侧栏账号菜单
- * [OUTPUT]: OwnDsh 更多菜单只保留设置和已登录后的退出登录
- * [POS]: patches/ 的官方账号入口隔离接缝；企业登录由 owndsh-plugin 门禁负责
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import { applyPatch } from './apply.mjs'
 
 /**
@@ -12,7 +6,6 @@ import { applyPatch } from './apply.mjs'
  */
 export async function accountMenu(source) {
   await applyPatch(source, {
-    marker: 'OWNDSH-ACCOUNT-MENU',
     file: 'packages/client/ui-settings-account/src/client/AccountMenu.tsx',
     replacements: [
       [`  Toast, Menu, IconEllipsisOutlineMedium, IconPaperPlaneOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,`,
@@ -30,6 +23,5 @@ export async function accountMenu(source) {
         `        else void requestSignOut()`],
       [`    {account.loginVisible && !account.onboarding && <SignInDialog account={account} colorScheme={colorScheme}\n      start={start} cancel={cancel} t={t}\n      close={() => { showLogin(false) }} useApiKey={() => { showLogin(false); openOnboarding('deepseek-official') }} />}\n`, ''],
     ],
-    output: '移除官方账号登录与意见反馈菜单项',
   })
 }

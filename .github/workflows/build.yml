@@ -1,7 +1,3 @@
-# [INPUT]: upstream.json 固定的官方源码、patches/ 接缝、官方 Electron 流水线与 build/prepare-release.mjs
-# [OUTPUT]: Windows x64、macOS ARM64/x64 unsigned 安装包、feed 元数据和 blockmap；PR/手动触发可验证，v* 标签自动发布 Release
-# [POS]: 桌面发行的唯一 CI 入口；v* 标签自动发布，PR/手动构建只上传 Artifacts；macOS 使用 ad-hoc 签名
-# [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 name: Build desktop
 
 on:

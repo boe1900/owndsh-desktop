@@ -1,9 +1,3 @@
-/**
- * [INPUT]: patches/ 下全部补丁与 upstream.json 锁定的插件版本
- * [OUTPUT]: 依次施加全部发行补丁的官方 checkout
- * [POS]: patches/ 的聚合入口；build/build.mjs 的唯一调用对象，只编排补丁顺序，远端 Web 启动由专用接缝收敛
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import { loginGate } from './login-gate.mjs'
 import { pluginSeed } from './plugin-seed.mjs'
 import { packaging } from './packaging.mjs'

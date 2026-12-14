@@ -1,9 +1,3 @@
-/**
- * [INPUT]: 官方 welcome-api.ts 与 main.ts 的登录入口
- * [OUTPUT]: 三处官方登录入口全部短路，欢迎窗口在任何生命周期下都不再弹出
- * [POS]: patches/ 的登录掐断；登录门禁由插件的 shell.overlay 接管
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import { applyPatch } from './apply.mjs'
 
 /**
@@ -12,7 +6,6 @@ import { applyPatch } from './apply.mjs'
  */
 export async function loginGate(source) {
   await applyPatch(source, {
-    marker: 'OWNDSH-PATCH-LOGIN-GATE',
     file: 'apps/desktop/src/welcome-api.ts',
     replacements: [
       ['export function needsWelcome(authentication: WelcomeAuthentication): boolean {\n  return !authentication.loggedIn && !authentication.hasApiKey\n}',
@@ -22,11 +15,9 @@ export async function loginGate(source) {
   return false
 }`],
     ],
-    output: '禁用官方欢迎窗口判定',
   })
 
   await applyPatch(source, {
-    marker: 'OWNDSH-PATCH-LOGIN-GATE',
     file: 'apps/desktop/src/main.ts',
     replacements: [
       // 登出后不再回到欢迎窗口：企业会话失效由插件的 shell.overlay 重新阻断。
@@ -59,6 +50,5 @@ export async function loginGate(source) {
           // OWNDSH: 会话过期不弹欢迎窗口；插件读取同一账号流并自行重新阻断。
         }, (enabled) => { analyticsEnabled = enabled })`],
     ],
-    output: '掐断登出与会话过期的欢迎窗口回路',
   })
 }

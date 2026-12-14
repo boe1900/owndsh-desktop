@@ -1,9 +1,3 @@
-/**
- * [INPUT]: prepare-release.mjs 与模拟的三平台发行资产
- * [OUTPUT]: 两端固定版本下载地址、真实安装包校验值与缺失资产阻断的回归证据
- * [POS]: build/ 的发布验收；防止 latest 切换后混用版本及不完整资产进入 Release
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'

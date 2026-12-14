@@ -1,9 +1,3 @@
-/**
- * [INPUT]: 已施加发行补丁的官方 Web 入口源码与可控 Desktop IPC。
- * [OUTPUT]: 执行真实入口，验证装配所有权、延迟启动、远端流地址和失败隔离。
- * [POS]: patches 的 Web 启动行为验收，由 patches.test.mjs 复用同一官方沙箱调用。
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import assert from 'node:assert/strict'
 import { stripTypeScriptTypes } from 'node:module'
 import { setImmediate } from 'node:timers/promises'

@@ -1,14 +1,7 @@
-/**
- * [INPUT]: 官方 Web 入口的 Desktop IPC、已装配远端 document 与启动 gate。
- * [OUTPUT]: 保留远端模块系统，等待可信 loopback 流地址，并隔离远端启动失败。
- * [POS]: patches 的远程工作区启动接缝；只协调页面装配所有权，不改 Host wire 或 IPC 协议。
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import { applyPatch } from './apply.mjs'
 
 export async function remoteWorkspace(source) {
   await applyPatch(source, {
-    marker: 'OWNDSH-REMOTE-WORKSPACE',
     file: 'apps/web/src/main.ts',
     replacements: [
       [`const desktop = (globalThis as DesktopBootGlobal).dshDesktopBoot`,
@@ -62,6 +55,5 @@ const bootDocument: DesktopDocument = location.pathname.startsWith('/enterprise/
       [`void entry.run(desktop === undefined ? undefined : reportFailure)`,
         `void entry.run(desktop === undefined || bootDocument.kind === 'remote' ? undefined : reportFailure)`],
     ],
-    output: '远端 document 只由 Host 装配一次，Desktop 仅补充当前 view 的可信流地址',
   })
 }

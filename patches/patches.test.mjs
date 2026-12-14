@@ -1,9 +1,3 @@
-/**
- * [INPUT]: patches/ 下全部补丁与一份临时官方 checkout
- * [OUTPUT]: 全部补丁锚点命中、DSH 正式侧栏、登录与发行隔离边界，以及真实 Web 入口启动行为的通过证据
- * [POS]: patches/ 的唯一验收入口；失败立即阻断构建
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, cpSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,14 +7,21 @@ import { applyPatches } from './index.mjs'
 import { checkoutOfficial } from '../build/checkout.mjs'
 import { verifyWebBoot } from './web-boot-check.mjs'
 
-const PLUGIN_VERSION = JSON.parse(readFileSync(join(resolve(import.meta.dirname, '..'), 'upstream.json'), 'utf8')).pluginVersion
 const REPO_ROOT = resolve(import.meta.dirname, '..')
+
+const lock = JSON.parse(readFileSync(join(REPO_ROOT, 'upstream.json'), 'utf8'))
+const PLUGIN_VERSION = lock.pluginVersion
+assert.match(lock.commit, /^[0-9a-f]{40}$/)
+assert.match(PLUGIN_VERSION, /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/)
 
 // 未显式指定时自行检出官方源码，使 CI 与本地都能独立运行。
 const SOURCE = process.env.OWNDSH_OFFICIAL_SOURCE ?? await checkoutOfficial()
 
 assert.ok(existsSync(SOURCE), 'official checkout is missing')
 assert.ok(existsSync(join(SOURCE, 'apps/desktop/src/main.ts')), 'official checkout is missing apps/desktop')
+
+const official = JSON.parse(readFileSync(join(SOURCE, 'apps/desktop/package.json'), 'utf8'))
+assert.equal(lock.tag, `dsh-v${official.version}`, 'Desktop version differs from the upstream tag')
 
 // 干净副本：补丁不得污染探针 checkout。
 const sandbox = mkdtempSync(join(tmpdir(), 'owndsh-patch-test-'))
@@ -35,12 +36,14 @@ try {
   await applyPatches(sandbox, PLUGIN_VERSION)
 
   const main = readFileSync(join(sandbox, 'apps/desktop/src/main.ts'), 'utf8')
-  const welcomeApi = readFileSync(join(sandbox, 'apps/desktop/src/welcome-api.ts'), 'utf8')
+  const { needsWelcome } = await import(pathToFileURL(join(sandbox, 'apps/desktop/src/welcome-api.ts')).href)
   const projectManager = readFileSync(join(sandbox, 'apps/desktop/src/project-manager.ts'), 'utf8')
 
-  // OWNDSH-PATCH-LOGIN-GATE：欢迎窗口判定恒为 false
-  assert.ok(/needsWelcome\(authentication: WelcomeAuthentication\): boolean \{\n\s*\/\/ OWNDSH/.test(welcomeApi), 'needsWelcome gate missing')
-  assert.ok(welcomeApi.includes('return false'), 'needsWelcome must always return false')
+  for (const loggedIn of [false, true]) {
+    for (const hasApiKey of [false, true]) {
+      assert.equal(needsWelcome({ loggedIn, hasApiKey }), false)
+    }
+  }
   // 登出与会话过期两处重弹回路必须删除
   assert.ok(!main.includes("previousAccountStatus === 'credential-stored' && state.status === 'signed-out'"), 'sign-out welcome loop still present')
   assert.ok(!main.includes("pendingWelcomeNotice = 'session-expired'"), 'session-expired welcome loop still present')
@@ -64,7 +67,7 @@ try {
   assert.ok(packageEnvironment.includes('localMacOSPackageEnvironment'), 'official macOS unsigned environment missing')
   assert.ok(packageEnvironment.includes("DSH_DESKTOP_APP_ID: 'com.owndsh.desktop'"), 'macOS unsigned appId must preserve OwnDsh update identity')
   const prepareDsh = readFileSync(join(sandbox, 'apps/desktop/scripts/prepare-dsh.ts'), 'utf8')
-  assert.ok(prepareDsh.includes('OWNDSH-PATCH-RUNTIME-RESOLUTION'), 'runtime resolver dependency seam missing')
+  assert.ok(prepareDsh.includes('writeFileSync(dshManifestPath, '), 'runtime dependency manifest must be persisted')
   assert.ok(prepareDsh.includes(`'owndsh-plugin': ${JSON.stringify(PLUGIN_VERSION)}`), 'runtime dsh dependency missing')
   const packageTarget = readFileSync(join(sandbox, 'apps/desktop/scripts/package-target.ts'), 'utf8')
   assert.ok(packageTarget.includes("package:mac:arm64:unsigned") || packageTarget.includes('localMacOSPackageEnvironment'), 'official macOS unsigned path missing')
@@ -106,12 +109,11 @@ try {
   assert.ok(accountMenu.includes('refreshAccount, renderSlot,'), 'official notification slot injection must remain intact')
   assert.ok(!accountMenu.includes('SignInDialog'), 'official sign-in dialog still mounted from account menu')
 
-  const mainSource = readFileSync(join(sandbox, 'apps/desktop/src/main.ts'), 'utf8')
-  assert.ok(mainSource.includes("process.env.DSH_HOME ??= join(homedir(), '.owndsh')"), 'OwnDsh home default missing')
-  assert.ok(mainSource.includes("app.commandLine.getSwitchValue('user-data-dir') || join(app.getPath('appData'), 'OwnDsh Desktop')"), 'explicit Electron user data isolation must remain available')
-  assert.ok(mainSource.includes("app.setPath('userData', ownDshUserData)"), 'OwnDsh userData isolation missing')
-  assert.ok(mainSource.includes("setAsDefaultProtocolClient('owndsh')"), 'OwnDsh external protocol missing')
-  assert.ok(mainSource.includes("url === 'owndsh://open'"), 'OwnDsh protocol wake-up missing')
+  assert.ok(main.includes("process.env.DSH_HOME ??= join(homedir(), '.owndsh')"), 'OwnDsh home default missing')
+  assert.ok(main.includes("app.commandLine.getSwitchValue('user-data-dir') || join(app.getPath('appData'), 'OwnDsh Desktop')"), 'explicit Electron user data isolation must remain available')
+  assert.ok(main.includes("app.setPath('userData', ownDshUserData)"), 'OwnDsh userData isolation missing')
+  assert.ok(main.includes("setAsDefaultProtocolClient('owndsh')"), 'OwnDsh external protocol missing')
+  assert.ok(main.includes("url === 'owndsh://open'"), 'OwnDsh protocol wake-up missing')
 
   // rc.5 官方 Host 已使用回环地址和操作系统分配的端口。
   const desktopHost = readFileSync(join(sandbox, 'apps/desktop-host/src/index.ts'), 'utf8')
@@ -127,13 +129,6 @@ try {
       assert.ok(new RegExp(`${key}: ['\"](?=[^\n]*OwnDsh Desktop)`).test(block), `${language} ${key} must use OwnDsh branding`)
     }
   }
-
-  for (const file of ['apps/desktop/src/main.ts', 'apps/desktop/src/locale.ts']) {
-    const source = readFileSync(join(sandbox, file), 'utf8')
-    assert.equal((source.match(/\[INPUT\]: 官方/g) ?? []).length, 1, `${file} must have one L3 header`)
-  }
-  assert.match(main, /标记 OWNDSH-BRANDING \+ OWNDSH-DATA-ISOLATION \+ OWNDSH-PATCH-LOGIN-GATE/)
-  assert.match(locale, /标记 OWNDSH-BRANDING \+ OWNDSH-CLI-ISOLATION/)
 
   for (const [sourceName, targetName] of [
     ['icon-1104.png', 'icon.png'],
@@ -151,7 +146,6 @@ try {
   for (const name of ['.env.windows.example', '.env.macos.example']) {
     const env = readFileSync(join(sandbox, 'apps/desktop', name), 'utf8')
     assert.ok(env.includes('DSH_DESKTOP_APP_ID=com.owndsh.desktop'), `${name} OwnDsh appId missing`)
-    assert.ok(env.split('\n').slice(0, 4).every(line => line.startsWith('# ')), `${name} must use environment comments`)
   }
 
   for (const [file, expected] of [
@@ -175,17 +169,6 @@ try {
 
   assert.equal(readFileSync(join(sandbox, 'apps/desktop/cli/owndsh'), 'utf8').split('\n', 1)[0], '#!/bin/sh', 'macOS CLI shebang must remain first')
   assert.equal(readFileSync(join(sandbox, 'apps/desktop/cli/owndsh.cmd'), 'utf8').split(/\r?\n/, 1)[0], '@echo off', 'Windows CLI echo control must remain first')
-  for (const [file, start, comment] of [
-    ['apps/desktop/cli/owndsh', 1, '# '],
-    ['apps/desktop/cli/owndsh.cmd', 1, '@rem '],
-    ['apps/desktop/scripts/command-path.ps1', 0, '# '],
-  ]) {
-    const lines = readFileSync(join(sandbox, file), 'utf8').split(/\r?\n/)
-    assert.ok(lines.slice(start, start + 4).every(line => line.startsWith(comment)), `${file} must use native comments`)
-  }
-  assert.equal((readFileSync(join(sandbox, 'apps/desktop/cli/owndsh'), 'utf8').match(/\[INPUT\]: 官方/g) ?? []).length, 1, 'macOS CLI must have one L3 header')
-  assert.equal((readFileSync(join(sandbox, 'apps/desktop/cli/owndsh.cmd'), 'utf8').match(/\[INPUT\]: 官方/g) ?? []).length, 1, 'Windows CLI must have one L3 header')
-
   assert.equal(existsSync(join(sandbox, 'apps/desktop/cli/dsh')), false, 'official macOS CLI name still present')
   assert.equal(existsSync(join(sandbox, 'apps/desktop/cli/dsh.cmd')), false, 'official Windows CLI name still present')
 
