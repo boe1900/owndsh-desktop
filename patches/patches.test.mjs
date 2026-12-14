@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { applyPatches } from './index.mjs'
 import { checkoutOfficial } from '../build/checkout.mjs'
+import { verifyDesktopProfiles } from './profile-check.mjs'
 import { verifyWebBoot } from './web-boot-check.mjs'
 
 const REPO_ROOT = resolve(import.meta.dirname, '..')
@@ -44,16 +45,10 @@ try {
       assert.equal(needsWelcome({ loggedIn, hasApiKey }), false)
     }
   }
-  // 登出与会话过期两处重弹回路必须删除
-  assert.ok(!main.includes("previousAccountStatus === 'credential-stored' && state.status === 'signed-out'"), 'sign-out welcome loop still present')
-  assert.ok(!main.includes("pendingWelcomeNotice = 'session-expired'"), 'session-expired welcome loop still present')
+  assert.ok(main.includes('if (needsWelcome(value) && !quitting)'), 'sign-out must consult the native welcome predicate')
+  assert.ok(main.includes('if (!needsWelcome(value) || quitting) return'), 'expiration must consult the native welcome predicate')
 
-  // OWNDSH-PATCH-PROFILE-SEED：首次只播种 bundle；旧 profile 仍迁移 OwnDsh 管理的精确版本
-  assert.ok(projectManager.includes("[...WEB_PROFILE.bundles, 'owndsh-plugin']"), 'profile seed missing')
-  const seedWrite = `manifest.dependencies['owndsh-plugin'] = ${JSON.stringify(PLUGIN_VERSION)}`
-  assert.equal(projectManager.split(seedWrite).length - 1, 1, 'legacy profile migration version missing')
-  assert.ok(projectManager.includes('  rmSync,\n'), 'stale profile migration import missing')
-  assert.ok(projectManager.includes("rmSync(installedPath, { recursive: true, force: true })"), 'stale profile plugin migration missing')
+  await verifyDesktopProfiles(SOURCE, sandbox, PLUGIN_VERSION)
 
   // OWNDSH-PATCH-RUNTIME-DEPENDENCY：官方运行树携带插件
   assert.ok(projectManager.includes(`'owndsh-plugin': ${JSON.stringify(PLUGIN_VERSION)}`), 'runtime dependency missing')
@@ -62,15 +57,15 @@ try {
   const policyEnv = readFileSync(join(sandbox, 'apps/desktop/scripts/desktop-policy-environment.mjs'), 'utf8')
   assert.ok(policyEnv.includes("if (configuredOrigin === '') return undefined"), 'policy bypass missing')
 
-  // 官方 rc.5 已提供 macOS unsigned 入口；OwnDsh 只复用其路径。
+  // 官方已提供 macOS unsigned 入口；OwnDsh 只复用其路径。
   const packageEnvironment = readFileSync(join(sandbox, 'apps/desktop/scripts/desktop-package-environment.mjs'), 'utf8')
-  assert.ok(packageEnvironment.includes('localMacOSPackageEnvironment'), 'official macOS unsigned environment missing')
+  assert.ok(packageEnvironment.includes('localUnsignedPackageEnvironment'), 'official macOS unsigned environment missing')
   assert.ok(packageEnvironment.includes("DSH_DESKTOP_APP_ID: 'com.owndsh.desktop'"), 'macOS unsigned appId must preserve OwnDsh update identity')
   const prepareDsh = readFileSync(join(sandbox, 'apps/desktop/scripts/prepare-dsh.ts'), 'utf8')
   assert.ok(prepareDsh.includes('writeFileSync(dshManifestPath, '), 'runtime dependency manifest must be persisted')
   assert.ok(prepareDsh.includes(`'owndsh-plugin': ${JSON.stringify(PLUGIN_VERSION)}`), 'runtime dsh dependency missing')
   const packageTarget = readFileSync(join(sandbox, 'apps/desktop/scripts/package-target.ts'), 'utf8')
-  assert.ok(packageTarget.includes("package:mac:arm64:unsigned") || packageTarget.includes('localMacOSPackageEnvironment'), 'official macOS unsigned path missing')
+  assert.ok(packageTarget.includes("package:mac:arm64:unsigned") || packageTarget.includes('localUnsignedPackageEnvironment'), 'official macOS unsigned path missing')
 
   // OWNDSH-BRANDING：官方身份切换为 OwnDsh Desktop，并与官方安装并行。
   const builder = readFileSync(join(sandbox, 'apps/desktop/scripts/electron-builder-config.mjs'), 'utf8')
@@ -90,6 +85,11 @@ try {
   assert.ok(builder.includes("publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }]"), 'GitHub update feed metadata missing')
 
   assert.ok(builder.includes("CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt']"), 'official macOS language declarations must remain intact')
+  const { unpackedDesktopPaths } = await import(pathToFileURL(join(sandbox, 'apps/desktop/scripts/desktop-build-paths.mjs')).href)
+  assert.equal(unpackedDesktopPaths('out', 'win-x64').executable, join('out', 'win-unpacked', 'OwnDsh Desktop.exe'))
+  for (const [target, root] of [['mac-arm64', 'mac-arm64'], ['mac-x64', 'mac']]) {
+    assert.equal(unpackedDesktopPaths('out', target).executable, join('out', root, 'OwnDsh Desktop.app', 'Contents', 'MacOS', 'OwnDsh Desktop'))
+  }
   const { readInstallerLocales } = await import(pathToFileURL(join(sandbox, 'apps/desktop/scripts/installer-locales.mjs')).href)
   const installerLocales = readInstallerLocales()
   assert.deepEqual(installerLocales.map(locale => locale.id).sort(), ['de_DE', 'en_US', 'es_ES', 'fr_FR', 'ja_JP', 'pt_BR', 'ru_RU', 'zh_CN'])
@@ -100,14 +100,9 @@ try {
     assert.ok(!JSON.stringify(locale).includes('DeepSeek Harness'), `${locale.id} installer must not retain official branding`)
   }
 
-  // OWNDSH-ACCOUNT-MENU：更多菜单不再暴露官方登录和反馈入口。
-  const accountMenu = readFileSync(join(sandbox, 'packages/client/ui-settings-account/src/client/AccountMenu.tsx'), 'utf8')
-  assert.ok(accountMenu.includes("id: 'settings'"), 'settings menu item was removed')
-  assert.ok(accountMenu.includes("id: 'signout'"), 'signed-in sign-out menu item was removed')
-  assert.ok(!accountMenu.includes("id: 'contact'"), 'official feedback menu item still present')
-  assert.ok(!accountMenu.includes("id: 'signin'"), 'official sign-in menu item still present')
-  assert.ok(accountMenu.includes('refreshAccount, renderSlot,'), 'official notification slot injection must remain intact')
-  assert.ok(!accountMenu.includes('SignInDialog'), 'official sign-in dialog still mounted from account menu')
+  const menuPath = 'packages/client/ui-settings-account/src/client/AccountMenu.tsx'
+  assert.equal(readFileSync(join(sandbox, menuPath), 'utf8'), readFileSync(join(SOURCE, menuPath), 'utf8'),
+    'the enterprise launcher must use the official slot without patching AccountMenu')
 
   assert.ok(main.includes("process.env.DSH_HOME ??= join(homedir(), '.owndsh')"), 'OwnDsh home default missing')
   assert.ok(main.includes("app.commandLine.getSwitchValue('user-data-dir') || join(app.getPath('appData'), 'OwnDsh Desktop')"), 'explicit Electron user data isolation must remain available')
@@ -115,7 +110,7 @@ try {
   assert.ok(main.includes("setAsDefaultProtocolClient('owndsh')"), 'OwnDsh external protocol missing')
   assert.ok(main.includes("url === 'owndsh://open'"), 'OwnDsh protocol wake-up missing')
 
-  // rc.5 官方 Host 已使用回环地址和操作系统分配的端口。
+  // 官方 Host 已使用回环地址和操作系统分配的端口。
   const desktopHost = readFileSync(join(sandbox, 'apps/desktop-host/src/index.ts'), 'utf8')
   assert.ok(desktopHost.includes("args: ['--no-open', '--host', '127.0.0.1', '--port', '0']"), 'official Host must use isolated loopback port')
 
@@ -161,7 +156,7 @@ try {
     ['apps/desktop/scripts/command-path.ps1', 'Software\\OwnDsh\\Command'],
     ['apps/desktop/scripts/command-path.ps1', "'owndsh.cmd'"],
     ['apps/desktop/scripts/package-macos.ts', 'owndsh-desktop-${version}-mac-${arch}'],
-    ['apps/desktop/scripts/desktop-upload-plan.ts', 'owndsh-desktop-${buildVersion}-${target.os}-${target.arch}'],
+    ['apps/desktop/scripts/desktop-upload-plan.ts', 'owndsh-desktop-${buildVersion}-${targetName}'],
     ['apps/desktop/scripts/desktop-build-version-discovery.ts', 'owndsh-desktop-'],
   ]) {
     assert.ok(readFileSync(join(sandbox, file), 'utf8').includes(expected), `${file} OwnDsh identity missing`)

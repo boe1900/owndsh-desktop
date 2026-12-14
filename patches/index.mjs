@@ -5,7 +5,6 @@ import { branding } from './branding.mjs'
 import { cliIsolation } from './cli-isolation.mjs'
 import { dataIsolation } from './data-isolation.mjs'
 import { githubUpdates } from './github-updates.mjs'
-import { accountMenu } from './account-menu.mjs'
 import { remoteWorkspace } from './remote-workspace.mjs'
 
 /**
@@ -21,6 +20,5 @@ export async function applyPatches(source, pluginVersion) {
   await pluginSeed(source, pluginVersion)
   await packaging(source)
   await githubUpdates(source)
-  await accountMenu(source)
   await remoteWorkspace(source)
 }

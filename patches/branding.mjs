@@ -161,22 +161,24 @@ export async function branding(source) {
   })
 
   for (const [file, replacements] of [
-    ['apps/desktop/scripts/smoke-packaged-runtime.ts', [
+    ['apps/desktop/scripts/desktop-build-paths.mjs', [
       ["'DeepSeek Harness.app'", "'OwnDsh Desktop.app'"],
       ["'DeepSeek Harness.exe'", "'OwnDsh Desktop.exe'"],
       ["'MacOS', 'DeepSeek Harness'", "'MacOS', 'OwnDsh Desktop'"],
     ]],
-    ['apps/desktop/scripts/package-target.ts', [["'DeepSeek Harness.app'", "'OwnDsh Desktop.app'", 2]]],
+    ['apps/desktop/scripts/package-target.ts', [
+      ["'DeepSeek Harness.app'", "'OwnDsh Desktop.app'", 2],
+      ['`deepseek-harness-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`', '`owndsh-desktop-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`'],
+    ]],
     ['apps/desktop/scripts/package-macos.ts', [
       ["'DeepSeek Harness.app'", "'OwnDsh Desktop.app'"],
       ['`deepseek-harness-${version}-mac-${arch}`', '`owndsh-desktop-${version}-mac-${arch}`'],
     ]],
-    ['apps/desktop/scripts/desktop-upload-plan.ts', [['`deepseek-harness-${buildVersion}-${target.os}-${target.arch}`', '`owndsh-desktop-${buildVersion}-${target.os}-${target.arch}`']]],
+    ['apps/desktop/scripts/desktop-upload-plan.ts', [['`deepseek-harness-${buildVersion}-${targetName}`', '`owndsh-desktop-${buildVersion}-${targetName}`']]],
     ['apps/desktop/scripts/desktop-build-version-discovery.ts', [
       ['/(?:^|\\/)deepseek-harness-(?<version>.+)-(?:mac|win)-(?:arm64|x64)(?:-unsigned|-unnotarized)?\\.(?:exe|dmg|zip)$/u', '/(?:^|\\/)owndsh-desktop-(?<version>.+)-(?:mac|win)-(?:arm64|x64)(?:-unsigned|-unnotarized)?\\.(?:exe|dmg|zip)$/u'],
       ['`${update.binaryKeyPrefix}/deepseek-harness-`', '`${update.binaryKeyPrefix}/owndsh-desktop-`'],
     ]],
-    ['apps/desktop/scripts/installed-update-distribution.ts', [['`deepseek-harness-${version}-win-x64.exe`', '`owndsh-desktop-${version}-win-x64.exe`']]],
     ['apps/desktop/scripts/macos-notarization-proxy.ts', [["'com.deepseek.harness'", "'com.owndsh.desktop'"]]],
     ['apps/desktop/installer/extract-report.h', [['L"DeepSeek Harness installer: extraction failed\\r\\n"', 'L"OwnDsh Desktop installer: extraction failed\\r\\n"']]],
     ['apps/desktop/scripts/installer-locales.mjs', [
