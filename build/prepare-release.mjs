@@ -36,14 +36,18 @@ export async function prepareRelease(input, output, tag) {
 
   // JSON 是有效的 YAML；无需新增解析依赖，electron-updater 按 files 选择架构。
   const releaseDate = new Date().toISOString()
-  for (const [name, targets] of [
-    ['nightly.yml', ['win-x64']],
-    ['nightly-mac.yml', ['mac-arm64', 'mac-x64']],
+  for (const [suffix, targets] of [
+    ['.yml', ['win-x64']],
+    ['-mac.yml', ['mac-arm64', 'mac-x64']],
   ]) {
     const files = targets.map(target => filesByTarget.get(target))
     const fallback = files.at(-1)
     const feed = { version, files, path: fallback.url, sha512: fallback.sha512, releaseDate }
-    await writeFile(join(output, name), `${JSON.stringify(feed, null, 2)}\n`)
+    // DSH 运行时会覆盖构建时的通道。OwnDsh 的三个通道共用同一个 GitHub Release。
+    const contents = `${JSON.stringify(feed, null, 2)}\n`
+    for (const channel of ['stable', 'develop', 'nightly']) {
+      await writeFile(join(output, channel + suffix), contents)
+    }
   }
 }
 

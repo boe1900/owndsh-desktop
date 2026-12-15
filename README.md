@@ -24,6 +24,8 @@ Windows 首次运行可能显示 SmartScreen 未验证发布者，选择“更�
 
 Windows 和 macOS 安装包通过 [GitHub Releases](https://github.com/boe1900/owndsh-desktop/releases/latest) 更新。旧版 `0.2.0-rc.2` 及无法通过签名校验的早期 macOS 版本需要先手动安装新版，之后才能自动更新。
 
+OwnDsh 默认通过 `stable` 检查更新。`develop` 和 `nightly` 当前指向同一公开版本，切换通道不会提前获得新版本。
+
 ## 与官方 Desktop 并行安装
 
 OwnDsh 使用独立的应用数据目录、`owndsh://` 协议和 `owndsh` 命令。默认配置目录为 `~/.owndsh`。设置 `DSH_HOME` 可以更改根目录。桌面端会在根目录下为每个企业账号创建独立目录，命令行不会自动跟随桌面端切换账号。

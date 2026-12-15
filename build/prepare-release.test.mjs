@@ -36,7 +36,7 @@ async function fixture(t, version = VERSION) {
 test('Windows feed pins the release URL and hashes the shipped EXE', async t => {
   const { input, output } = await fixture(t)
   await prepareRelease(input, output, TAG)
-  const feed = JSON.parse(await readFile(join(output, 'nightly.yml'), 'utf8'))
+  const feed = JSON.parse(await readFile(join(output, 'stable.yml'), 'utf8'))
   assert.equal(feed.version, VERSION)
   assert.deepEqual(feed.files.map(file => file.url), [`${RELEASES}download/${TAG}/${WINDOWS_EXE}`])
   const bytes = await readFile(join(output, WINDOWS_EXE))
@@ -49,7 +49,7 @@ test('Windows feed pins the release URL and hashes the shipped EXE', async t => 
 test('release feed keeps both macOS architectures and hashes the shipped ZIPs', async t => {
   const { input, output } = await fixture(t)
   await prepareRelease(input, output, TAG)
-  const feed = JSON.parse(await readFile(join(output, 'nightly-mac.yml'), 'utf8'))
+  const feed = JSON.parse(await readFile(join(output, 'stable-mac.yml'), 'utf8'))
   assert.equal(feed.version, VERSION)
   assert.deepEqual(feed.files.map(file => file.url), MAC_ZIPS.map(name => `${RELEASES}download/${TAG}/${name}`))
   for (const file of feed.files) {
@@ -61,8 +61,18 @@ test('release feed keeps both macOS architectures and hashes the shipped ZIPs', 
   }
   assert.equal(feed.path, feed.files[1].url)
   assert.equal(feed.sha512, feed.files[1].sha512)
-  assert.equal((await readdir(output)).length, 10)
   assert.ok(!(await readdir(output)).includes('builder-debug.yml'))
+})
+
+test('all channels selectable in Desktop resolve to the same release for each platform', async t => {
+  const { input, output } = await fixture(t)
+  await prepareRelease(input, output, TAG)
+  for (const suffix of ['.yml', '-mac.yml']) {
+    const stable = await readFile(join(output, 'stable' + suffix), 'utf8')
+    for (const channel of ['develop', 'nightly']) {
+      assert.equal(await readFile(join(output, channel + suffix), 'utf8'), stable)
+    }
+  }
 })
 
 test('held update metadata still resolves its own assets after latest changes', async t => {
@@ -72,7 +82,7 @@ test('held update metadata still resolves its own assets after latest changes', 
   const current = await fixture(t, currentVersion)
   await prepareRelease(old.input, old.output, `v${oldVersion}`)
   await prepareRelease(current.input, current.output, `v${currentVersion}`)
-  for (const name of ['nightly.yml', 'nightly-mac.yml']) {
+  for (const name of ['stable.yml', 'stable-mac.yml', 'nightly.yml', 'nightly-mac.yml']) {
     const held = JSON.parse(await readFile(join(old.output, name), 'utf8'))
     const latest = JSON.parse(await readFile(join(current.output, name), 'utf8'))
     assert.equal(latest.version, currentVersion)

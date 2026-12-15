@@ -85,7 +85,7 @@ try {
   assert.ok(builder.includes("target: unsigned ? ['dmg', 'zip'] : ['dmg', 'zip']"), 'unsigned macOS ZIP target missing')
 
   // OWNDSH-GITHUB-UPDATES：unsigned 包携带 OwnDsh GitHub Release 更新源。
-  assert.ok(builder.includes("https://github.com/boe1900/owndsh-desktop/releases/latest/download"), 'OwnDsh GitHub update source missing')
+  assert.ok(builder.includes(`publicUrl: "https://github.com/boe1900/owndsh-desktop/releases/latest/download", channel: 'stable'`), 'OwnDsh must default to the stable GitHub feed')
   assert.ok(builder.includes("publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }]"), 'GitHub update feed metadata missing')
 
   assert.ok(builder.includes("CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt']"), 'official macOS language declarations must remain intact')
