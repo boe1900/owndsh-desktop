@@ -41,6 +41,9 @@ function migrateOwnDshPlugin(projectDir: string, manifest: ReturnType<typeof rea
     rmSync(installedPath, { recursive: true, force: true })
   }
 }`],
+      // The runtime lock is generated on release day. Scope pnpm's age exception to the pinned package.
+      ['    workspaceFile(desktopCorePackageOverrides(packageSet)),',
+        `    workspaceFile(desktopCorePackageOverrides(packageSet)) + ${JSON.stringify("minimumReleaseAgeExclude:\n  - 'owndsh-plugin@" + pluginVersion + "'\n")},`],
       ['    dependencies: desktopCorePackageOverrides(packageSet),\n',
         `    // OWNDSH-PATCH-RUNTIME-DEPENDENCY: 官方运行树额外携带 OwnDsh 插件，profile 才能开箱即用。
     dependencies: { ...desktopCorePackageOverrides(packageSet), 'owndsh-plugin': ${JSON.stringify(pluginVersion)} },
@@ -53,6 +56,12 @@ function migrateOwnDshPlugin(projectDir: string, manifest: ReturnType<typeof rea
     replacements: [
       [`    writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'),`,
         `    // OWNDSH-PATCH-RUNTIME-RESOLUTION: profile resolver walks dsh's dependency tree.
+    const ownDshRoot = join(DSH_OUTPUT_ROOT, 'node_modules', 'owndsh-plugin')
+    const ownDshVersion = manifestVersion(join(ownDshRoot, 'package.json'), 'owndsh-plugin')
+    if (ownDshVersion !== ${JSON.stringify(pluginVersion)}) throw new Error('Unexpected bundled owndsh-plugin version: ' + ownDshVersion)
+    for (const entry of ['lib/index.js', 'lib/client.js', 'lib/peer-worker.js', 'lib/peer-native.js', 'cordis.patch.yml']) {
+      if (!existsSync(join(ownDshRoot, entry))) throw new Error('Missing owndsh-plugin file: ' + entry)
+    }
     const dshManifestPath = join(DSH_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
     const dshManifest = JSON.parse(readFileSync(dshManifestPath, 'utf8')) as { dependencies?: Record<string, string> }
     dshManifest.dependencies = { ...dshManifest.dependencies, 'owndsh-plugin': ${JSON.stringify(pluginVersion)} }

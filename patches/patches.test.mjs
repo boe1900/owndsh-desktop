@@ -53,6 +53,8 @@ try {
   // OWNDSH-PATCH-RUNTIME-DEPENDENCY：官方运行树携带插件
   assert.ok(projectManager.includes(`'owndsh-plugin': ${JSON.stringify(PLUGIN_VERSION)}`), 'runtime dependency missing')
 
+  assert.ok(projectManager.includes(String.raw`minimumReleaseAgeExclude:\n  - 'owndsh-plugin@${PLUGIN_VERSION}'\n`))
+
   // OWNDSH-PACKAGING：未配置官方策略时跳过强制更新策略注入
   const policyEnv = readFileSync(join(sandbox, 'apps/desktop/scripts/desktop-policy-environment.mjs'), 'utf8')
   assert.ok(policyEnv.includes("if (configuredOrigin === '') return undefined"), 'policy bypass missing')
@@ -62,6 +64,8 @@ try {
   assert.ok(packageEnvironment.includes('localUnsignedPackageEnvironment'), 'official macOS unsigned environment missing')
   assert.ok(packageEnvironment.includes("DSH_DESKTOP_APP_ID: 'com.owndsh.desktop'"), 'macOS unsigned appId must preserve OwnDsh update identity')
   const prepareDsh = readFileSync(join(sandbox, 'apps/desktop/scripts/prepare-dsh.ts'), 'utf8')
+  assert.ok(prepareDsh.includes(`ownDshVersion !== ${JSON.stringify(PLUGIN_VERSION)}`), 'runtime version check missing')
+  assert.ok(prepareDsh.includes('Missing owndsh-plugin file:'), 'runtime entry check missing')
   assert.ok(prepareDsh.includes('writeFileSync(dshManifestPath, '), 'runtime dependency manifest must be persisted')
   assert.ok(prepareDsh.includes(`'owndsh-plugin': ${JSON.stringify(PLUGIN_VERSION)}`), 'runtime dsh dependency missing')
   const packageTarget = readFileSync(join(sandbox, 'apps/desktop/scripts/package-target.ts'), 'utf8')

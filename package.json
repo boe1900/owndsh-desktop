@@ -1,13 +1,13 @@
 {
   "name": "owndsh-desktop",
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0-rc.2",
   "private": true,
   "type": "module",
   "description": "OwnDsh desktop build from the official DeepSeek Harness Electron app",
   "license": "MIT",
   "engines": { "node": "^24" },
   "scripts": {
-    "test": "node --test patches/apply.test.mjs patches/patches.test.mjs build/prepare-release.test.mjs",
+    "test": "node --test patches/apply.test.mjs patches/account-profile.test.mjs patches/patches.test.mjs build/prepare-release.test.mjs",
     "build": "node build/build.mjs"
   }
 }
